@@ -44,6 +44,7 @@ REGIME = [
     "agents.reproduction.spawn_radius=0.3",
     "rules.share.need_bonus=3.0",
     "rules.attack.enabled=true",
+    "brain.attack_readout=raw",   # eski kosumlarin kazasi (docs/faz10/saldiri_motoru.md)
     "rules.predator.enabled=false",
 ]
 #: Iki rejim arasindaki TEK fark bu iki anahtar.

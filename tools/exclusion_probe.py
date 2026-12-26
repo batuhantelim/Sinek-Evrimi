@@ -47,6 +47,7 @@ REGIME = [
     "rules.share.need_bonus=3.0",
     "rules.share.need_mode=fitness",
     "rules.attack.enabled=true",
+    "brain.attack_readout=raw",   # eski kosumlarin kazasi (docs/faz10/saldiri_motoru.md)
 ]
 
 

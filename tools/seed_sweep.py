@@ -39,6 +39,7 @@ REGIME = [
     # uretilebilsin diye acikca pinleniyor.
     "rules.share.need_mode=energy",
     "rules.attack.enabled=true",
+    "brain.attack_readout=raw",   # eski kosumlarin kazasi (docs/faz10/saldiri_motoru.md)
     # Faz 4 avcisi bu rejimin parcasi DEGIL: config.yaml varsayilani ilerledi
     # diye adim 2 taramasi sessizce baska bir deney olmasin.
     "rules.predator.enabled=false",

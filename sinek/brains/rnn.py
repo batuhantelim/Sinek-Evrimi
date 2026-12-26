@@ -20,6 +20,9 @@ import numpy as np
 from ..agent import M, N_MOTORS, N_SENSORS
 from .base import Brain, register
 
+#: Saldiri motorunun okunus bicimi (`brain.attack_readout`). Bkz. docs/faz10/saldiri_motoru.md
+ATTACK_READOUTS = ("bounded", "raw")
+
 
 @register("rnn")
 class TinyRNN(Brain):
@@ -52,6 +55,12 @@ class TinyRNN(Brain):
         # Kesif gurultusu de evrimlesir: genomdaki 'wander' onu olcekler.
         self.noise = float(cfg.get("brain.noise", 0.15)) * float(genome.params.get("wander", 1.0))
         self.state = np.zeros(h, dtype=np.float32)
+        readout = str(cfg.get("brain.attack_readout", "bounded"))
+        if readout not in ATTACK_READOUTS:
+            raise ValueError(
+                f"bilinmeyen brain.attack_readout={readout!r} ({' | '.join(ATTACK_READOUTS)})"
+            )
+        self.attack_raw = readout == "raw"
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -70,9 +79,13 @@ class TinyRNN(Brain):
     def act(self, sensors: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         pre = self.W_ih @ sensors + self.W_hh @ self.state + self.b_h
         self.state += self.leak * (np.tanh(pre) - self.state)
-        out = self.W_ho @ self.state + self.b_o
+        drive = self.W_ho @ self.state
+        out = drive + self.b_o
 
-        motors = np.empty(N_MOTORS, dtype=np.float32)
+        # np.zeros, np.empty DEGIL. Yazilmayan bir motor sessizce BELLEKTEN
+        # okunuyordu: `attack` Faz 3 adim 2 - Faz 9 boyunca hic atanmamisti ve
+        # tesadufen az once birakilan ara vektoru (`W_ho @ h`) tasiyordu.
+        motors = np.zeros(N_MOTORS, dtype=np.float32)
         turn = out[M["turn"]]
         if self.noise > 0.0:
             turn = turn + self.noise * float(rng.normal(0.0, 1.0))
@@ -81,4 +94,10 @@ class TinyRNN(Brain):
         motors[M["thrust"]] = 0.5 * (np.tanh(out[M["thrust"]]) + 1.0)
         motors[M["eat"]] = 0.5 * (np.tanh(out[M["eat"]]) + 1.0)
         motors[M["share"]] = 0.5 * (np.tanh(out[M["share"]]) + 1.0)  # Faz 3
+        if self.attack_raw:
+            # ESKI DAVRANIS, acikca: bias'siz ve SINIRSIZ. Yalnizca Faz 3b-9
+            # sonuclarini birebir yeniden uretmek icin.
+            motors[M["attack"]] = drive[M["attack"]]
+        else:
+            motors[M["attack"]] = 0.5 * (np.tanh(out[M["attack"]]) + 1.0)
         return motors

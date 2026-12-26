@@ -77,7 +77,7 @@ REGIMES: dict[str, list[str]] = {
                "rules.share.amount=12.0"],
 }
 
-FIXED = ["viz.mode=none", "metrics.enabled=false"]
+FIXED = ["viz.mode=none", "metrics.enabled=false", "brain.attack_readout=raw"]
 SEED_POP = "docs/faz2/population.npz"
 
 

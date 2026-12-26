@@ -10,6 +10,11 @@
 run:
   name: faz3b_saldiri
   steps: 12000
+brain:
+  # Bu deney, saldiri motoru ilklendirilmemis bellekten okunurken kosuldu
+  # (docs/faz10/saldiri_motoru.md). Varsayilan duzeldi; eski sonuc birebir
+  # yeniden uretilebilsin diye kaza acikca pinlenir.
+  attack_readout: raw
 agents:
   motors:
     max_speed: 0.20

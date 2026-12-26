@@ -100,6 +100,13 @@ brain:
   noise: 0.15             # rnn: donus gurultusu olcegi (genomdaki 'wander' ile carpilir)
   init_sigma: 0.60        # rnn: baslangic agirlik dagiliminin std sapmasi
   turn_gain: 1.6          # reflex: ham istegin donuse cevrim kazanci
+  # rnn: saldiri motorunun okunusu.
+  #   bounded : diger 0..1 motorlarla AYNI (0.5*(tanh(o)+1)) — dogru hal.
+  #   raw     : Faz 3 adim 2 - Faz 9'un KAZASI. Motor hic atanmiyordu; deger
+  #             ilklendirilmemis bellekten geliyor ve hep W_ho@h cikiyordu:
+  #             bias'siz, SINIRSIZ. Hasar ilan edilen tavani asiyordu. Eski
+  #             deney dosyalari bunu PINLER (docs/faz10/saldiri_motoru.md).
+  attack_readout: bounded
 
 genome:
   # Kurucu genom. rnn beyninde bu parametrelerden yalnizca 'wander'

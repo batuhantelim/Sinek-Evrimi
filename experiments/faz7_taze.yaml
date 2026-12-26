@@ -18,6 +18,11 @@ run:
   name: faz7_taze
   steps: 12000
   load_genomes: null      # TAZE — açıkça yazılır, varsayılana güvenilmez
+brain:
+  # Bu deney, saldiri motoru ilklendirilmemis bellekten okunurken kosuldu
+  # (docs/faz10/saldiri_motoru.md). Varsayilan duzeldi; eski sonuc birebir
+  # yeniden uretilebilsin diye kaza acikca pinlenir.
+  attack_readout: raw
 agents:
   max_count: 5000
   motors:

@@ -26,6 +26,11 @@ run:
   # koloniyle kuruldu. Varsayilan TAZE'ye dondugu icin burada ACIKCA
   # yazilir — yoksa dosya sessizce baska bir deneye donusur.
   load_genomes: docs/faz4tani/population_taban.npz
+brain:
+  # Bu deney, saldiri motoru ilklendirilmemis bellekten okunurken kosuldu
+  # (docs/faz10/saldiri_motoru.md). Varsayilan duzeldi; eski sonuc birebir
+  # yeniden uretilebilsin diye kaza acikca pinlenir.
+  attack_readout: raw
 agents:
   motors:
     max_speed: 0.20
