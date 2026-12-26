@@ -51,12 +51,16 @@ davranış oradan **türer**.
 | **Faz 9 — bileşen 1** | Melez soyisim: ayrımcılık yok (3/3), ama mekanik ölçüm zeminini yiyor | ✅ **tamam** |
 | **Faz 9 — revize** | Sürekli akrabalık: zemini kısmen onardı (3/5), ölçüt geçilmedi | ✅ **tamam** |
 | **Faz 9 — bileşen 2–3** | Soy-arası matris + işbirliği kontrolü — zemin onarılmadan başlamaz | ⏸ |
+| **Faz 10 — ön-iş** | Saldırı motoru bellekten okunuyormuş; asimetri yeniden sınandı ve nedensel sondayla doğrulandı (5/5) | ✅ **tamam** |
+| **Faz 10** | Eşeyli üreme: zemini onarmadı (0/5), 1 seed'de koloni tükendi | ✅ **tamam** |
 | **Faz 4 — adım 2** | Melez soyisim, soy-arası ilişki matrisi, gruplar arası rekabet | ⏳ |
 
 `config.yaml` **her zaman en güncel fazın** varsayılanını taşır. Şu an:
 Faz 6 mekaniği açık (partner seçimi + hafıza); Faz 7 ve Faz 8'in anahtarları
 **nötr** değerde (`evolution.immigration_rate: 0.0`, `run.load_genomes: null`,
-`rules.crowding.enabled: false`).
+`rules.crowding.enabled: false`). Faz 10'unki de (`rules.mating.enabled: false`).
+⚠ `brain.attack_readout: bounded` varsayılan **düzeltmedir**; Faz 3b–9 dosyaları
+eski `raw` okumayı pinler (§3.16).
 İki bilinçli istisna: `rules.kinship.radius` 2.5'te bırakıldı (§3.11) ve
 "taze" varsayılanı pratikte doğru zemin değil (§3.12).
 Faz 9 revizesinden sonra `rules.kinship.kin_mode: ratio` varsayılan — saf
@@ -86,7 +90,8 @@ sinek/
   genome.py             Genom (params + weights + soyisim) + gaussian mutasyon
   physics.py            Sıcak yol için dondurulmuş fizik sabitleri
   spatial.py            Uzamsal hash (Faz 3 ikili etkileşimleri için)
-  lineage.py            Faz 9: soy etiketi cebiri (akrabalık = SÜREKLİ ortak bileşen oranı)
+  lineage.py            Faz 9: soy etiketi cebiri; Faz 10: işaret (IBD) akrabalığı
+  names.py              Soy adları (numara → okunur ad); yalnızca görüntüleme
   predator.py           Faz 4: ortak, dışsal, GRUP-KÖR avcı sürüsü
   persistence.py        Popülasyonu npz olarak kaydet/yükle
   simulation.py         Adım döngüsü + nesil döngüsü + seçilim
@@ -114,6 +119,9 @@ tools/diversity_report.py Faz 7/8: çeşitlilik ölçütü + çeşitliliğin bed
 tools/hybrid_report.py    Faz 9: melez dışlanıyor mu / köprü mü (üç hücre, kontrole karşı)
 tools/kin_ratio_probe.py  Faz 9 revize: sürekli akrabalık formülünü ÖLÇEREK seçer
 tools/continuous_kin_report.py  Faz 9 revize: sürekli akrabalıkta zemin ölçülebilir mi
+tools/agent_trace.py      BİREYSEL İZ + denetim: açıklanamayan enerji, taşan motor, tavanı aşan vuruş
+tools/insitu_probe.py     Yerinde nedensel sonda: gerçek bağlamda yalnız akrabalık kanalı çevrilir
+tools/mating_report.py    Faz 10: saldırı yeniden sınaması (S) + eşeyli üreme (Ö Z Y E İ)
 tests/                  unittest — determinizm + faz testleri + araç/yöntem testleri
 ```
 
@@ -1065,6 +1073,50 @@ ve o kollardan hiçbir şey okunamazdı. Ölçüt dosyasının kuralıyla en kü
 geçen değer (**0.02**) pinlendi. ⚠ `0.05` asıl ölçütü de geçiyordu ve
 **seçilmedi**: seçmek, parametreyi istenen sonucu verene kadar ayarlamak olurdu.
 
+---
+
+## 3.16 Faz 10: saldırı motoru, bireysel iz, eşeyli üreme
+
+Raporlar: **[docs/faz10/saldiri_motoru.md](docs/faz10/saldiri_motoru.md)**,
+**[docs/faz10/eseyli.md](docs/faz10/eseyli.md)** · Ölçütler (koşumlardan önce):
+[olcut_saldiri.md](docs/faz10/olcut_saldiri.md), [olcut.md](docs/faz10/olcut.md)
+
+### ⚠⚠ Saldırı motoru Faz 3b'den beri yazılmıyordu
+
+`TinyRNN.act` `np.empty` kullanıyor ve `attack`'ı atamıyordu; değer az önce
+bırakılan ara vektörden (`(W_ho @ h)[attack]`) geliyordu. Deterministik ve
+kalıtsaldı, ama sınırsız ve bias'sızdı (vuruş 39.5'e kadar, ilan edilen tavan 8).
+
+Düzeltilmiş motorla (`bounded`), Faz 8 zemini, 5 seed:
+
+| soru | sonuç |
+|---|---|
+| S1 saldırı yabancıya yöneliyor mu | ✅ **5/5** (`t` −6.9…−28.6) |
+| S2 akrabalık yoluyla paylaşım | ❌ 1/5 — negatif duruyor |
+| S3 Faz 8 zemini | ✅ **5/5** (eski motorla 4/5) |
+| K1 saldırı akrabalık kanalını **okuyor** mu (yerinde sonda) | ✅ **5/5**: +27…+53 puan, bilgisiz evrimde −2…−17 |
+
+K1 yeni bir açığı kapatıyor: `shuffle_surnames` etiketi bağlamdan da koparır, yani
+`atk_t` tek başına "okuyor" demeye yetmez. Eski saldırı **seviyeleri** okunmaz,
+yönleri doğrulandı. Faz 4, 5, 6 ve 9 `bounded` ile tekrarlanmadı.
+
+### Eşeyli üreme (`rules.mating`, `kin_mode: marker`)
+
+Zorunlu eş, nöron bazında rekombinasyon, maliyeti yalnızca taşıyan öder.
+Akrabalık 32 nötr lokusta IBD oranı; aseksüelde soyisimle birebir aynı.
+`mate_*` parametreleri **yalnızca** `faz10_essecim.yaml`'da (config.yaml'a eklemek
+mutasyon akışını kaydırıp bütün eski hash'leri değiştirirdi).
+
+- **Z 0/5**: dış-grup payı %0.0–7.6 (eşeysiz %2.6–40.6), ilk çeyrekte dibe iniyor.
+- **Y 0/5, iddianın tersi**: rekombinasyon işaretle genomun bağını koparıyor
+  (corr 0.21–0.45, klonlarda 0.56–0.85). Soyisim, aseksüel kolonide daha iyi ölçü.
+- **Boğaz**: zorunlu eş Allee etkisi yaratıyor, 1 seed'de koloni tükendi; "eş şart,
+  yavru klon" kontrolü de 3/5 seed'de yabancıyı yitiriyor, yani suç yalnızca
+  karışmada değil.
+- Ö (3/5) ve Z geçmediği için **eş seçimi ve işbirliği kolları koşulmadı**.
+- Yan gözlem: etiket hiç bölünmediğinde etkin soy 1.20–3.09. Faz 8'in ≥ 5
+  seviyesinin bir kısmı `split_rate` etiketleridir (kontrole karşı sonuç durur).
+
 ## 4. Nasıl çalıştırılır
 
 ```bash
@@ -1075,7 +1127,7 @@ python run.py --steps 2000 --viz none    # sadece metrik, en hızlısı
 python run.py --viz pygame               # canlı pencere (SPACE: duraklat, Q: çık)
 python run.py --seed 7 --name deney7
 python run.py --check-determinism
-python -m unittest discover -s tests     # 218 test
+python -m unittest discover -s tests     # 259 test (dosya bazında paralel koşulabilir)
 ```
 
 Hazır deneyler (`experiments/README.md`):
@@ -1211,6 +1263,32 @@ python tools/continuous_kin_report.py --prefix f9d --seeds 42 7 123 1 777
 python tools/hybrid_report.py --prefix f9d --main surekli --seeds 42 7 123 1 777
 ```
 
+Faz 10 (tohum GEREKMEZ):
+
+```bash
+# Yeni mekanikte ILK is: birkac sinegi izle, defteri denetle
+python tools/agent_trace.py --config experiments/faz10_eseyli.yaml --windows 0 4000
+
+for s in 42 7 123 1 777; do
+  for k in "eseyli:" "eseysiz:--set rules.mating.enabled=false" \
+           "eslikopya:--set rules.mating.recombine=false" \
+           "eseyli_m0:--set rules.kinship.marker_mutation=0.0" \
+           "eseysiz_m0:--set rules.mating.enabled=false --set rules.kinship.marker_mutation=0.0"; do
+    python run.py --config experiments/faz10_eseyli.yaml --seed $s --viz none \
+      ${k#*:} --name f10_${k%%:*}_s$s
+  done
+  for m in raw bounded; do for c in asil:none karistir:shuffle_surnames; do
+    python run.py --config experiments/faz8_yogunluk.yaml --seed $s --viz none \
+      --set brain.attack_readout=$m --set rules.kinship.control=${c#*:} \
+      --name f10a_${m}_${c%%:*}_s$s
+  done; done
+done
+python tools/mating_report.py saldiri
+python tools/mating_report.py eseyli
+python tools/insitu_probe.py --config experiments/faz8_yogunluk.yaml \
+  --set brain.attack_readout=bounded runs/f10a_bounded_*/population.npz
+```
+
 Faz 4'ün 2×2'si (dört kol da Faz 2 tohumuyla, her biri kendi kontrolüyle):
 
 ```bash
@@ -1307,6 +1385,10 @@ python run.py --set world.food.regrowth_rate=0.003 --name kitlik
 | `recip_bias`, `recip_bias_adj` | karşılıklılık: `P(paylaş \| defter +)` − `P(paylaş \| defter ≤0)` (ham / enerji katmanlı) |
 | `retal_bias_adj` | misilleme: `P(saldır \| defter −)` − `P(saldır \| defter ≥0)`, katmanlı |
 | `opp_ledger_pos/neg`, `ledger_pos_share` | defter örneklem büyüklükleri (küçükse oran gürültüdür) |
+| `marker_effective`, `marker_largest` | Faz 10: lokus başına etkin alel sayısı (aseksüelde = etkin soy) |
+| `mate_births`, `mate_out_share` | Faz 10: eşli doğum ve bunların yabancı ebeveynli payı (ÖNKOŞUL) |
+| `mate_blocked` | eş bulamadığı için bekleyen üreme hakkı |
+| `mate_pool_size`, `mate_multi`, `mate_not_nearest`, `mate_kin_sel` | eş seçimi: havuz, seçenek var mı, seçilen − EN YAKIN |
 | `immigrants` | Faz 7: taze kurucu genomla doğan yavru sayısı (etiket değil GENOM çeşitliliği) |
 | `crowding_drain` | Faz 8: yoğunluk cezasının yaktığı enerji — bir **GİDER**, `energy_created` ile karıştırmayın |
 | `hybrid_share`, `hybrid_births`, `opp_hybrid` | Faz 9: melez payı, melez doğum, melezli fırsat (ÖRNEKLEM) |
@@ -1761,6 +1843,20 @@ Tam tablo: **[docs/faz9/surekli.md](docs/faz9/surekli.md)**
   bir melez koloni geri yüklendiğinde **saf** görünüyordu. Düzeltildi, eski
   kayıtlar hâlâ yükleniyor (alan yoksa hepsi saf sayılır).
 
+### Faz 10 — saldırı motoru + eşeyli üreme (20 + 25 koşum + yerinde sonda)
+
+Tam tablolar: **[docs/faz10/](docs/faz10/)**
+
+- **⚠⚠ Saldırı motoru Faz 3 adım 2'den Faz 9'a kadar ilklendirilmemiş bellekten okundu**;
+  düzeltildi, eski deneyler `raw` ile birebir yeniden üretiliyor (23/23 hash).
+- **Asimetri ayakta ve ilk kez nedensel**: bağlam sabitken akrabalık kanalını
+  "yabancı"ya çevirmek saldırı olasılığını 27–53 puan artırıyor (5/5 seed).
+  Paylaşım aynı kanala 4/5 seed'de neredeyse kör.
+- **Eşeyli üreme zemini onarmadı (0/5)** ve "işaret genoma yakınsar" iddiası ters
+  çıktı (0/5). Öneri bendendi; negatif olarak kaydedildi.
+- **Bireysel iz aracı** eski iki artefaktı da geriye dönük bayraklıyor: pompalı
+  zeminde 300 adımda alınan − verilen = +264 960 enerji.
+
 ### Kalibrasyon notları
 
 **Sıcak yol.** `sense`/`apply_motors` içinde config ağacı dolaşmak ve skaler
@@ -1859,6 +1955,10 @@ Popülasyonu büyütmek GA'yı otomatik iyileştirmez.
    kaynağı o kural), (b) melezleşme menzilini daraltmak (⚠ Faz 4.6: hareketi
    kısmak koloniyi çökertiyor), (c) Faz 8'in denenmemiş iki kaldıracı (geniş
    dünya, uzamsal sığınaklar) ile melez-yok zeminini yukarı çekmek.
+   ✅ (Faz 10) Dördüncü yol, **eşeyli üreme, denendi ve elendi** (0/5, §3.16).
+   Sıradaki adaylar: isteğe bağlı eş (boğazı kaldırır), coğrafi ayrışma.
+   Sosyal sorular için zemin: aseksüel `faz8_yogunluk` + `attack_readout=bounded`.
+   Kültür/itibar da bu zeminde sorulabilir, eşeyli zeminde değil.
 11. **Melez soyismin ESKİ notu (kısmen aşıldı)**: `Genome.surname` tek tam sayı. Faz 4'te X-Y birleşik
    etiket olacak; `lineage_stats`, `kin_assortment` ve kontrol grupları
    etiketi yalnızca **eşitlik** üzerinden kullanır, dolayısıyla etiket tipini
@@ -2087,4 +2187,18 @@ Popülasyonu büyütmek GA'yı otomatik iyileştirmez.
   görünüyordu, yani "melez tohum" diye bir şey olamazdı. Faz 6'da aynı tuzağın
   parametre versiyonu mekaniği sessizce öldürmüştü. Genoma yeni bir alan
   eklerken kayıt/yükleme yuvarlak testini de yazın.
+- **HER MOTOR YAZILMALI, `np.empty` DÖNDÜRÜLMEMELİ.** Saldırı motoru dokuzuncu faza kadar
+  boyunca bellekten okundu: değer deterministik, kalıtsal ve seçilime duyarlıydı,
+  bu yüzden hiçbir metrik ve test yakalamadı. `test_every_motor_is_written`
+  belleği önceden kirletip arar; yeni bir beyin eklerken de geçmek zorunda.
+- **ORTALAMAYI OKUMADAN ÖNCE BİR SİNEĞE BAKIN.** `tools/agent_trace.py` yeni bir
+  mekanikte ilk koşulacak araçtır. Faz 4.5'in enerji pompasını da, saldırı
+  motorunu da tek pencerede bayraklar (ikisi de testle sabit).
+- **KARIŞTIRMA KONTROLÜ BAĞLAMI AYIRAMAZ.** `shuffle_surnames` etiketi bilgisiz
+  kılarken yerden de koparır; "yabancı hep yama kenarında" gibi bir etki asıl
+  kolda ayrımcılık gibi görünür. "Kanalı okuyor" cümlesi için
+  `tools/insitu_probe.py` gerekir.
+- **BİR SONDANIN KENDİSİNİ DE BİLİNEN BİR DEVREDE SINAYIN.** Yerinde sondanın ilk
+  sürümü yoğunluk etiketini yüklemiyordu; testi yazılmasaydı yanlış ekolojide
+  ölçülmüş bir tablo raporlanacaktı.
 - Test: `python -m unittest discover -s tests` yeşil kalmalı.

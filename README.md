@@ -22,6 +22,7 @@ python run.py --check-determinism
 python -m unittest discover -s tests
 python tools/plot_metrics.py runs/faz3 --generations
 python tools/kin_probe.py runs/faz3/population.npz
+python tools/agent_trace.py --config experiments/faz8_yogunluk.yaml  # sinek sinek ne oluyor
 ```
 
 Çıktılar `runs/<name>/`: `metrics.csv`, `summary.txt`, `frames/*.png`,
@@ -49,13 +50,19 @@ Hazır deneyler: [experiments/README.md](experiments/README.md)
 - ❌ **İşbirliğinin üç ana mekanizması da işbirliğini kurmadı.** Akrabalık
   (`r·b/c` ≤ 0.989, 0/15 koşul), karşılıklılık (1/5 seed), partner seçimi
   (1/5 seed) — üçünün de önkoşulları **ölçülerek** sağlandı.
-- ✅ **Asimetri, 3 ayrı fazda tekrarlandı:** düşmanlık ayrım gözetir (saldırı
-  yabancıya yönelir), fedakârlık gözetmez.
+- ✅ **Asimetri: düşmanlık ayrım gözetir, fedakârlık gözetmez.** Faz 10'da ilk kez
+  nedensel olarak gösterildi: bağlam aynıyken komşuyu "yabancı" göstermek saldırı
+  olasılığını 27–53 puan artırıyor (5/5 seed). Paylaşım bu bilgiye 4/5 seed'de neredeyse kör.
+- ❌ **Eşeyli üreme (Faz 10) ölçüm zeminini onarmadı** (0/5 seed): yabancılar daha
+  hızlı yok oluyor, bir seed'de koloni tükendi.
 - ✅ **Çeşitlilik sorunu çözüldü (Faz 8).** Yoğunluğa bağlı seçilim (yerel
   olarak kalabalık olan soy öder) süpürgeyi 4/5 seed'de durduruyor — koloniyi
   çökertmeden, kişi başı toplamayı **artırarak**. Karıştırma kontrolü daha çok
   enerji yakıp hiçbir şey kurtarmıyor: mekanizma bilgi, yük değil.
-- 🔍 **Yol boyunca sekiz artefakt yakalandı ve düzeltildi** — biri (paylaşımın
+- 🔍 **Dokuzuncu artefakt (Faz 10):** saldırı motoru Faz 3 adım 2'den Faz 9'a kadar
+  ilklendirilmemiş bellekten okunuyordu. Düzeltildi, etkilenen bulgular yeniden
+  sınandı: [docs/faz10/saldiri_motoru.md](docs/faz10/saldiri_motoru.md).
+- 🔍 **Ondan önce sekiz artefakt yakalandı ve düzeltildi** — biri (paylaşımın
   yoktan enerji üretmesi) düzeltilmeseydi bu liste "fedakârlık evrimleşti"
   diyor olacaktı. Hepsi RAPOR.md §3'te.
 
@@ -81,6 +88,8 @@ Hazır deneyler: [experiments/README.md](experiments/README.md)
 | 9 — bileşen 1 | Melez soyisim: ayrımcılık yok (3/3), ama mekanik ölçüm zeminini yiyor | ✅ |
 | 9 — revize | Sürekli akrabalık (oran): kısmen onardı (3/5), ölçütü geçmedi | ✅ |
 | 9 — bileşen 2–3 | Soy-arası matris + işbirliği kontrolü — zemin onarılmadan başlamaz | ⏸ |
+| 10 — ön-iş | Saldırı motoru hatası; asimetri yeniden sınandı, nedensel doğrulandı (5/5) | ✅ |
+| 10 | Eşeyli üreme + rekombinasyon: zemini onarmadı (0/5) | ✅ |
 | 4 — adım 2 | Melez soyisim, soy-arası matris, gruplar arası rekabet | ⏳ |
 
-Sonuçlar: **[docs/RAPOR.md](docs/RAPOR.md)** (konsolide) · [docs/faz1/](docs/faz1/) · [docs/faz2/](docs/faz2/) · [docs/faz3/](docs/faz3/) · [docs/faz4/](docs/faz4/) · [docs/faz4tani/](docs/faz4tani/) · [docs/faz45/](docs/faz45/) · [docs/faz46/](docs/faz46/) · [docs/faz5/](docs/faz5/) · [docs/faz6/](docs/faz6/) · [docs/faz7/](docs/faz7/) · [docs/faz8/](docs/faz8/) · [docs/faz9/](docs/faz9/)
+Sonuçlar: **[docs/RAPOR.md](docs/RAPOR.md)** (konsolide) · [docs/faz1/](docs/faz1/) · [docs/faz2/](docs/faz2/) · [docs/faz3/](docs/faz3/) · [docs/faz4/](docs/faz4/) · [docs/faz4tani/](docs/faz4tani/) · [docs/faz45/](docs/faz45/) · [docs/faz46/](docs/faz46/) · [docs/faz5/](docs/faz5/) · [docs/faz6/](docs/faz6/) · [docs/faz7/](docs/faz7/) · [docs/faz8/](docs/faz8/) · [docs/faz9/](docs/faz9/) · [docs/faz10/](docs/faz10/)

@@ -22,8 +22,8 @@ Paylaşım isteği 0..1'e sıkışmışken saldırı isteği sınırsızdı ve i
 **marjla yarışıyor**. Yani "düşmanlık ayrım gözetiyor, fedakârlık gözetmiyor"
 asimetrisi eşit olmayan iki kanalla ölçülmüştü.
 
-Tasarım gereği yakalandı: bireysel iz üzerinde çalışırken tek bir ajanın tek bir
-vuruşunun ilan edilen tavanı aştığı görüldü. Ortalamalar bunu göstermiyordu.
+Bireysel iz aracı (`tools/agent_trace.py`) artık bunu denetliyor: eski motorla
+300 adımda 3457 vuruşun 2068'i tavanı aşıyor, düzeltilmiş motorla 0.
 
 ## Düzeltme
 

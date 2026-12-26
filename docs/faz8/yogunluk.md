@@ -2,6 +2,12 @@
 
 Ölçüt koşumlardan önce yazıldı: **[olcut.md](olcut.md)**.
 
+> **SONRADAN DÜŞÜLEN NOT (2026-12-26, Faz 10).** (1) Bu koşumlarda saldırı motoru
+> hatalıydı; düzeltilmiş motorla zemin yine geçti (**5/5**, eskiden 4/5). (2) Etkin
+> soy seviyesinin bir kısmı `split_rate`'in açtığı yeni etiketlerdir: etiket hiç
+> bölünmediğinde etkin sayı 1.20–3.09'da kalıyor. Kontrole karşı sonuç durur, mutlak
+> seviye okunurken bu bilinmeli. Bkz. [../faz10/](../faz10/eseyli.md).
+
 Faz 7 ölçtü: güçlü yönlü seçilim soy çeşitliliğini siliyor ve göçmen enjeksiyonu
 bunu çözmüyor (0/6 koşul). Sosyal mekanikler çeşitlilik olmadan ölçülemez, yani
 çeşitliliği korumak sonraki her şeyin önkoşulu.

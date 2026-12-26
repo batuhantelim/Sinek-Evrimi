@@ -34,6 +34,13 @@ python run.py --config experiments/<dosya>.yaml
 | `faz7_taze.yaml` | **Faz 7** — TAZE 0. nesil + gocmen orani (cesitlilik sinamasi) |
 | `faz8_yogunluk.yaml` | **Faz 8** — yogunluga bagli secilim; OLCULEBILIR CESITLILIK zemini |
 | `faz9_melez.yaml` | **Faz 9** — melez soyisim (SALT ETIKET); ⚠ dis-grup payini eritiyor |
+| `faz9_surekli.yaml` | **Faz 9 revize** — akrabalik surekli oran |
+| `faz10_eseyli.yaml` | **Faz 10** — ESEYLI UREME: zorunlu es + rekombinasyon, isaret akrabaligi |
+| `faz10_essecim.yaml` | **Faz 10** — ayni + es, genomdaki `mate_*` agirliklariyla secilir |
+
+`brain.attack_readout`: Faz 3b-9 dosyalari `raw` pinler. O donemde saldiri motoru
+ilklendirilmemis bellekten okunuyordu; `raw` o davranisi ACIKCA yeniden uretir.
+Yeni deneyler `bounded` (varsayilan) kullanir (bkz. `docs/faz10/saldiri_motoru.md`).
 
 Faz 6 dosyasi tek bir yerde daha Faz 5'ten ayrilir: `rules.kinship.radius: 5.0`.
 Varsayilan 2.5'te aday havuzu ortalama 1.35 kisidir, yani "secim" diye bir sey

@@ -12,6 +12,15 @@ Kapsam: 7 faz, 213 kaydedilmiş koşum, 164 test, 37 commit.
 > seçilim (`rules.crowding`) seçilim süpürgesini 5 seed'in 4'ünde durdurdu,
 > koloniyi çökertmeden. Ayrıntı: **[faz8/yogunluk.md](faz8/yogunluk.md)**.
 > Raporun geri kalanındaki hiçbir bulgu bundan etkilenmez.
+
+> **SONRADAN DÜŞÜLEN NOT (2026-12-26, Faz 10).** Faz 3 adım 2'den Faz 9'a kadar
+> **saldırı motoru ilklendirilmemiş bellekten okunuyordu** (sınırsız ve bias'sız).
+> Bu belgenin gövdesi değiştirilmedi. §2.3'teki asimetri düzeltilmiş motorla
+> **yeniden sınandı ve ayakta kaldı** (5/5 seed, artı nedensel sonda 5/5); §2.2'nin
+> akrabalık negatifi de değişmedi. Ama buradaki saldırı **seviyeleri** (oran, hasar,
+> öldürme) sınırsız motora aittir. Bu, §3'teki listeye eklenmesi gereken dokuzuncu
+> artefakttır: **[faz10/saldiri_motoru.md](faz10/saldiri_motoru.md)**.
+
 Ayrıntılı faz raporları: [docs/faz1](faz1/) … [docs/faz7](faz7/).
 Yöntem kuralları ve mimari: [CLAUDE.md](../CLAUDE.md).
 
