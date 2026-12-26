@@ -36,3 +36,28 @@ Welch t.
 - Örneklem şartı: bir kolda `opp_kin` ya da `opp_nonkin` payı < %3 ise o seed'in
   t değeri okunmaz ve "geçti" sayılmaz.
 - `raw` kolu yalnızca tekrar içindir: eski örüntüyü vermezse kıyas anlamsızdır.
+
+---
+
+## EK — S1–S3 görüldükten SONRA, sonda koşulmadan ÖNCE yazıldı
+
+S1 5/5 geçti. Ama tabloda paylaşım da 4/5 seed'de **yabancıya** kaymış görünüyor
+(t = −4.5…−19.4). İki eylem de yabancıya kayıyorsa sebep "düşmanlık" değil,
+yabancıyla **karşılaşılan yerin bağlamı** olabilir (yama kenarı, açlık, hareket).
+
+`shuffle_surnames` bunu ayıramaz: etiketi yalnızca bilgisiz kılmaz, bağlamdan da
+koparır; o kontrolde fark, bağlam etkisi olsa bile sıfırdır. Bu, S1 için de,
+Faz 4.5'ten beri raporlanan `atk_t` için de geçerli bir **kontrol açığıdır**.
+
+**Yerinde nedensel sonda** (`tools/insitu_probe.py`): canlı kolonide, komşusu olan
+her sineğin GERÇEK son 8 adımlık sensör dizisi ve iç durumu alınır; dizi iki kez
+yeniden oynatılır, yalnızca akrabalık kanalı +1 / −1 yapılır.
+
+- `sensör etkisi` = P(saldır | kin = −1) − P(saldır | kin = +1), aynı bağlamda.
+- `bağlam etkisi` = kanal sabitken, gerçekte yabancı yanında olanlar − akraba
+  yanında olanlar.
+
+**K1:** sensör etkisi asıl kolda **> 0 ve** kendi `karistir` popülasyonundakinden
+büyük, **≥ 4/5 seed** → "saldırı akrabalığı OKUYOR" denir. Geçmezse cümle şuna
+iner: "saldırı yabancıların bulunduğu bağlamda yoğunlaşıyor; akrabalığı okuduğu
+gösterilemedi". Paylaşım aynı yolla raporlanır (ölçüt değil).
