@@ -297,5 +297,45 @@ class TestPersistence(unittest.TestCase):
         self.assertEqual(meta["migrated"]["attack_readout"], ["raw", "bounded"])
 
 
+class TestReportMatchesTheDeclaredCriteria(unittest.TestCase):
+    def test_thresholds_come_from_the_files(self):
+        from tools import mating_report as R
+        def read(name):
+            with open(os.path.join(ROOT, "docs", "faz10", name), encoding="utf-8") as fh:
+                return fh.read()
+
+        main, atk = read("olcut.md"), read("olcut_saldiri.md")
+        self.assertIn("t < −2, **≥ 4/5 seed**", atk)
+        self.assertIn("payı < %3", atk)
+        self.assertIn("etkin soy ≥ 5.0", atk)
+        self.assertIn("**≥ %5'i**", main)
+        self.assertIn("**≥ %10**, **ve iç-grup payı da ≥ %10**", main)
+        self.assertIn("**≥ 5.0**", main)
+        self.assertIn("%50'si ve kişi başı toplama ≥ %70'i", main)
+        self.assertIn("**3.96**", main)
+        self.assertIn("(%2.4)", main)
+        self.assertIn("(≥ 3/5 seed)", main)
+        self.assertEqual(
+            (R.T_MIN, R.PASS, R.SAMPLE_MIN, R.LINEAGE_MIN, R.MATE_OUT_MIN, R.SHARE_MIN,
+             R.POP_MIN, R.FORAGE_MIN, R.SELECT_T, R.COOP_MIN, R.RATCHET_SEEDS),
+            (2.0, 4, 0.03, 5.0, 0.05, 0.10, 0.50, 0.70, 3.96, 0.024, 3))
+        self.assertIn("42 7 123 1 777", main)
+        self.assertEqual(R.SEEDS, [42, 7, 123, 1, 777])
+
+    def test_missing_runs_never_pass(self):
+        import contextlib
+        import io
+        from tools.mating_report import Runs, attack_report, mating_report
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(any(attack_report(Runs(d, "x"), [1, 2]).values()))
+            self.assertFalse(any(mating_report(Runs(d, "x"), [1, 2]).values()))
+
+    def test_marker_genome_correlation_tracks_descent(self):
+        from tools.mating_report import marker_genome_corr
+        with tempfile.TemporaryDirectory() as d:
+            save_population(os.path.join(d, "population.npz"), make(steps=150))
+            self.assertGreater(marker_genome_corr(d), 0.3)
+
+
 if __name__ == "__main__":
     unittest.main()
