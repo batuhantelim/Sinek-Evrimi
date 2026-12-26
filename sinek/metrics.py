@@ -101,6 +101,15 @@ BASE_COLUMNS = [
     "at_cap",             # populasyon max_count'a degdi mi (0/1)
     "genetic_r",          # aktor-komsu GENOM benzerligi (Hamilton r, Faz 4.6)
     "genetic_r_pairs",    # kac cift uzerinden hesaplandi (kucukse gurultu)
+    # --- Faz 10: eseyli ureme + isaret akrabaligi ---
+    "marker_effective",   # lokus basina etkin alel sayisi (aseksuelde = etkin soy)
+    "marker_largest",     # en yaygin alelin ortalama payi
+    "mate_births",        # es ile gerceklesen dogum
+    "mate_out_share",     # bunlarin kaci YABANCI ebeveynlerden (ONKOSUL)
+    "mate_blocked",       # es bulamadigi icin bekleyen ureme hakki
+    "mate_pool_size", "mate_multi",
+    "mate_not_nearest",
+    "mate_kin_sel",       # r(secilen es) - r(EN YAKIN aday); politika yoksa 0
     "energy_created",     # paylasimin yarattigi net enerji — korunumlu modda 0
 ]
 
@@ -212,6 +221,7 @@ class Metrics:
         lin = lineage_stats(agents)
         row.update(lin)
         row.update(genetic_relatedness(agents))
+        row.update(marker_stats(agents))
         row.update(social_rates(sim.stats_step))
         row.update(
             kin_assortment(
@@ -395,6 +405,28 @@ def lineage_stats(agents) -> dict[str, float]:
     }
 
 
+def marker_stats(agents) -> dict[str, float]:
+    """Isaret cesitliligi (Faz 10): lokus basina ETKIN ALEL sayisi, ortalama.
+
+    Aseksuel kolonide butun lokuslar soyla birlikte kalitildigi icin (mutasyon
+    0'da) tam olarak `lineage_effective`'tir; iki ebeveynli uremede tek bir
+    "soy" olmadigindan cesitlilik ancak boyle sayilabilir.
+    """
+    if not agents or not getattr(agents[0].genome, "markers", np.zeros(0)).size:
+        return {"marker_effective": 0.0, "marker_largest": 0.0}
+    marks = np.array([a.genome.markers for a in agents])
+    n = marks.shape[0]
+    eff, top = [], []
+    for col in marks.T:
+        p = np.unique(col, return_counts=True)[1] / n
+        eff.append(float(np.exp(-(p * np.log(p)).sum())))
+        top.append(float(p.max()))
+    return {
+        "marker_effective": round(float(np.mean(eff)), 3),
+        "marker_largest": round(float(np.mean(top)), 4),
+    }
+
+
 def genetic_relatedness(agents) -> dict[str, float]:
     """GERCEKLESEN akrabalik r'si: aktor ile EN YAKIN KOMSUSU arasindaki
     genom benzerligi, Hamilton'un regresyon tanimiyla.
@@ -499,6 +531,21 @@ def social_rates(stats: dict) -> dict[str, float]:
         # koşumlar arasi degistigi icin "kac tane" ile "hangi oranda" ayri
         # okunmali; oran zaten config'te ilan edilmis sabittir.
         "immigrants": int(stats.get("immigrants", 0)),
+        # --- FAZ 10: ESEYLI UREME ---
+        "mate_births": int(stats.get("mate_births", 0)),
+        "mate_out_share": round(
+            _ratio(stats.get("mate_out", 0), stats.get("mate_births", 0)), 5),
+        "mate_blocked": int(stats.get("mate_blocked", 0)),
+        "mate_pool_size": round(
+            _ratio(stats.get("mate_pool", 0), stats.get("mate_events", 0)), 4),
+        "mate_multi": round(
+            _ratio(stats.get("mate_multi", 0), stats.get("mate_events", 0)), 5),
+        "mate_not_nearest": round(
+            _ratio(stats.get("mate_not_nearest", 0), stats.get("mate_events", 0)), 5),
+        # Referans EN YAKIN aday (Faz 6 dersi: havuz ortalamasi konfoundlu).
+        "mate_kin_sel": round(
+            _ratio(stats.get("mate_pick_r", 0.0) - stats.get("mate_near_r", 0.0),
+                   stats.get("mate_events", 0)), 5),
         # --- FAZ 9: MELEZ ETIKET ---
         # Uc hucre: saf akraba / melez akraba / yabanci. Ham oranlar bilgi
         # icindir; KANIT olan, enerji katmanli `_adj` olculeridir ve onlar da

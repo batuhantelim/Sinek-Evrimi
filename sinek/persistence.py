@@ -39,6 +39,10 @@ def save_population(path: str, sim, note: str = "") -> str:
     surname2 = np.array([getattr(a.genome, "surname2", -1) for a in agents], dtype=np.int64)
     fitness = np.array([a.fitness(sim.fitness_weights) for a in agents], dtype=np.float64)
 
+    # Faz 10: isaret lokuslari. Yazilmazsa eseyli bir koloni geri yuklendiginde
+    # akrabaligini kaybeder (surname2 ile ayni tuzak).
+    markers = np.array([a.genome.markers for a in agents], dtype=np.int64)
+
     meta = {
         "format_version": FORMAT_VERSION,
         "brain_type": str(sim.cfg.get("brain.type", "reflex")),
@@ -47,6 +51,8 @@ def save_population(path: str, sim, note: str = "") -> str:
         # genomlar tasinabilsin diye (bkz. migrate_weights).
         "n_sensors": N_SENSORS,
         "n_motors": N_MOTORS,
+        # Ag hangi saldiri okunusuyla evrimlesti (docs/faz10/saldiri_motoru.md).
+        "attack_readout": str(sim.cfg.get("brain.attack_readout", "bounded")),
         "seed": sim.seed,
         "step": sim.step_index,
         "generation": sim.generation,
@@ -62,6 +68,7 @@ def save_population(path: str, sim, note: str = "") -> str:
         lineage=lineage,
         surname=surname,
         surname2=surname2,
+        markers=markers,
         fitness=fitness,
         meta=json.dumps(meta),
     )
@@ -139,6 +146,9 @@ def load_population(
         surname2 = (data["surname2"] if "surname2" in data.files
                     else np.full(len(lineage), -1, np.int64))
 
+        markers = (data["markers"] if "markers" in data.files
+                   else np.zeros((len(lineage), 0), np.int64))
+
     meta["migrated"] = None
     if cfg is not None:
         want = str(cfg.get("brain.type", "reflex"))
@@ -167,6 +177,14 @@ def load_population(
                 "motors": [old_m, N_MOTORS],
                 "new_weights_zeroed": need - have,
             }
+
+        # Saldiri motoru baska turlu okunan bir agda evrimlesen genom, ayni
+        # agirliklarla BASKA davranir. Alan yoksa kayit duzeltmeden onceki
+        # (`raw`) donemdendir. Genom degistirilmez, yalnizca RAPORLANIR.
+        was = meta.get("attack_readout", "raw")
+        now = str(cfg.get("brain.attack_readout", "bounded"))
+        if want == "rnn" and int(meta.get("n_motors", 0)) >= 5 and was != now:
+            meta["migrated"] = {**(meta["migrated"] or {}), "attack_readout": [was, now]}
 
     order = np.argsort(-fitness, kind="stable")
     if top is not None:
@@ -200,6 +218,8 @@ def load_population(
             lineage=int(lineage[i]),
             surname=int(surname[i]),
             surname2=int(surname2[i]),
+            markers=markers[i],
+            tag=markers[i],
         )
         for i in (int(k) for k in order)
     ]

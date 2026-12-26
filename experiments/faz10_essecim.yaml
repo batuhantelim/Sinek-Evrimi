@@ -1,0 +1,61 @@
+# FAZ 10 — EŞ SEÇİMİ: eş, en yakın 4 aday arasından GENOMDAKİ ağırlıklarla seçilir.
+#
+# `faz10_eseyli.yaml` ile tek fark: `rules.mating.choice` ve üç `mate_*` parametresi
+# (0'dan başlar = en yakın). "İyi eş" diye bir kural yoktur.
+# Kontrol: --set rules.mating.choice=random
+run:
+  name: faz10_essecim
+  steps: 12000
+  load_genomes: null      # TAZE — açıkça yazılır
+genome:
+  params:                 # config.yaml'da DEĞİL: orada olsa eski hash'ler kayardı
+    mate_kin: 0.0
+    mate_energy: 0.0
+    mate_dist: 0.0
+brain:
+  attack_readout: bounded
+agents:
+  max_count: 5000
+  motors:
+    max_speed: 0.20
+    max_turn: 0.25
+  reproduction:
+    spawn_radius: 0.3
+evolution:
+  immigration_rate: 0.0
+rules:
+  mating:
+    enabled: true
+    radius: 5.0
+    recombine: true
+    candidates: 4
+    choice: genome
+  kinship:
+    kin_mode: marker
+    marker_loci: 32
+    marker_mutation: 0.01
+    split_rate: 0.0
+    out_threshold: 0.25   # SALT ANALİZ: haploid yarı kardeş düzeyi
+  hybrid:
+    enabled: false
+  crowding:
+    enabled: true
+    radius: 5.0
+    cost: 0.30
+    control: none
+  partner:
+    enabled: false
+  memory:
+    enabled: false
+  predator:
+    enabled: false
+  share:
+    need_bonus: 3.0
+    need_mode: fitness
+  attack:
+    enabled: true
+metrics:
+  every: 25               # ölçütler dönem satırlarından okunur
+viz:
+  color_by: lineage
+  every: 50

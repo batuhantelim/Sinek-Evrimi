@@ -209,6 +209,12 @@ evolution:
     pick_need: [-2.0, 2.0]
     pick_energy: [-2.0, 2.0]
     pick_dist: [-2.0, 2.0]
+    # Faz 10. Parametrelerin KENDISI genome.params'ta degil, yalnizca es
+    # secimi acan deney dosyasinda durur: buraya eklemek mutasyon akisini
+    # kaydirir ve Faz 1-9'un butun hash'lerini degistirirdi.
+    mate_kin: [-2.0, 2.0]
+    mate_energy: [-2.0, 2.0]
+    mate_dist: [-2.0, 2.0]
 
 rules:
   # =================================================================
@@ -362,6 +368,25 @@ rules:
     rate: 0.0
     radius: 5.0
 
+  mating:
+    # FAZ 10 — ESEYLI UREME. Kapaliyken Faz 1-9 davranisi birebir ayni.
+    #
+    # Ureme esigini gecen ajan, menzilinde yasayan ve OLGUN bir es yoksa
+    # bekler. Yavrunun genomu iki ebeveynden rekombine olur: bir gizli noronun
+    # butun baglantilari birlikte, yazi-tura ile. Maliyeti yalnizca tasiyan
+    # ebeveyn oder; es enerji defterine hic girmez.
+    #
+    # "Iyi es" diye bir kural YOKTUR. choice:
+    #   nearest : en yakin olgun ajan (politika yok)
+    #   genome  : en yakin `candidates` arasindan mate_* agirliklariyla
+    #   random  : KONTROL — secme yetenegi var, politika yok
+    # recombine: false = KONTROL — es yine sart, ama yavru klon.
+    enabled: false
+    radius: 5.0
+    recombine: true
+    candidates: 4
+    choice: nearest
+
   crowding:
     # FAZ 8 — YOGUNLUGA BAGLI SECILIM (negatif frekans bagimliligi).
     #
@@ -419,7 +444,12 @@ rules:
     #   ratio  : sensore HAM oran girer -> 2r-1
     # Saf (tek bilesenli) soylarda IKISI OZDESTIR, o yuzden Faz 1-8'in
     # hash'leri degismez (test zorlar).
+    #   marker : FAZ 10. Soyisim yerine NOTR isaret lokuslari; r = ortak
+    #            kurucu aleli tasinan lokus orani. Iki ebeveynli uremede tek
+    #            bir "soy" olmadigi icin gerekli; klonlarda soyisimle ozdes.
     kin_mode: ratio
+    marker_loci: 32         # yalnizca marker modunda
+    marker_mutation: 0.0    # lokus basina yeni benzersiz alel olasiligi
     # Oran formulu. jaccard = |kesisim|/|birlesim|, mean = |kesisim|/ort.boy.
     # Secim ölçütü koşumlardan once ilan edildi: cift bazinda GENOM
     # benzerligiyle daha yuksek korelasyon veren (docs/faz9/olcut_surekli.md).

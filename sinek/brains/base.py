@@ -54,6 +54,15 @@ class Brain(ABC):
         """Bu backend'in genomdan bekledigi serbest agirlik sayisi."""
         return 0
 
+    @classmethod
+    def linkage_groups(cls, cfg) -> np.ndarray:
+        """Eseyli uremede BIRLIKTE kalitilan agirliklarin grup numaralari.
+
+        Varsayilan: her agirlik ayri bir grup (serbest rekombinasyon). Ic
+        yapisi olan bir backend bunu ezip devrelerini butun tutabilir.
+        """
+        return np.arange(cls.genome_size(cfg), dtype=np.int64)
+
     @abstractmethod
     def act(self, sensors: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         """Sensor vektorunden motor vektoru uretir. Uzunluk = len(MOTOR_NAMES)."""
@@ -78,6 +87,10 @@ def genome_size_for(cfg) -> int:
     boyutu kendiliginden dogru olur.
     """
     return int(brain_class(cfg).genome_size(cfg))
+
+
+def linkage_groups_for(cfg) -> np.ndarray:
+    return brain_class(cfg).linkage_groups(cfg)
 
 
 def make_brain(cfg, genome) -> Brain:

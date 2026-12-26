@@ -20,6 +20,8 @@ import numpy as np
 from .brains import genome_size_for
 from .lineage import kin_labels, kin_ratio, label_key
 
+_NO_MARKERS = np.zeros(0, dtype=np.int64)
+
 
 def kin_of(g1: "Genome", g2: "Genome") -> bool:
     """Iki genomun etiketleri akraba mi (bkz. `lineage.kin_labels`)."""
@@ -48,11 +50,20 @@ class Genome:
     #  Melezlik SALT ETIKETTIR: ureme aseksuel kalir, genom tek ebeveynden gelir.
     #  Bu alan yalnizca soyagaci etiketini iki bilesenli yapar; genom benzerligi
     #  icin `genetic_r` ayri olculur (Faz 4.6/7 dersi: soyisim != benzerlik).
+    markers: np.ndarray = field(default_factory=lambda: _NO_MARKERS)
+    #  Faz 10: NOTR isaret lokuslari (bkz. `lineage.marker_ratio`). Beyin
+    #  bunlari okumaz; yalnizca akrabalik olcusudur. Bos = mekanik kapali.
+    tag: np.ndarray = field(default_factory=lambda: _NO_MARKERS)
+    #  ALGILANAN isaret. Normalde `markers`'in kendisi; `shuffle_surnames`
+    #  kontrolunde permute edilir. KALITILMAZ: kontrol bilgiyi siler, kalitimi
+    #  degil.
 
     # --- kopya / ureme -------------------------------------------------
     def copy(self) -> "Genome":
+        # `markers` yerinde degistirilmez (mutasyon yeni dizi baglar), bu yuzden
+        # klonlar ayni diziyi paylasabilir.
         return Genome(dict(self.params), self.weights.copy(), self.lineage,
-                      self.surname, self.surname2)
+                      self.surname, self.surname2, self.markers, self.markers)
 
     def label(self) -> tuple[int, ...]:
         """Soy etiketi: saf soyda `(X,)`, melezde sirali `(X, Y)`.
@@ -75,6 +86,35 @@ class Genome:
         if cfg.get("evolution.enabled", False):
             g.mutate(cfg, rng)
         return g
+
+    def child_with(self, other: "Genome", cfg, rng: np.random.Generator,
+                   groups: np.ndarray) -> "Genome":
+        """ESEYLI ureme (Faz 10): rekombinasyon, sonra mutasyon.
+
+        Her baglanti grubu, her isimli parametre ve her isaret lokusu yazi-tura
+        ile bir ebeveynden gelir. Hangi ebeveynin "iyi" olduguna bakan bir
+        kural YOKTUR. Soyisim tasiyan ebeveynden gelir (anasoyu etiketi);
+        akrabalik ondan degil isaretlerden okunur.
+        """
+        g = self.copy()
+        g.lineage = max(self.lineage, other.lineage) + 1
+        for name in g.params:
+            if rng.random() < 0.5:
+                g.params[name] = other.params[name]
+        if g.weights.size:
+            from_other = rng.random(int(groups.max()) + 1) < 0.5
+            g.weights = np.where(from_other[groups], other.weights, self.weights)
+        if g.markers.size:
+            g.markers = np.where(rng.random(g.markers.size) < 0.5,
+                                 other.markers, self.markers)
+            g.tag = g.markers
+        if cfg.get("evolution.enabled", False):
+            g.mutate(cfg, rng)
+        return g
+
+    def set_markers(self, markers: np.ndarray) -> None:
+        self.markers = markers
+        self.tag = markers
 
     def diversified(self, cfg, rng: np.random.Generator, spread: float) -> "Genome":
         """Kurucu genomdan cesitlendirilmis bir birey uretir.

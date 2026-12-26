@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .lineage import kin_labels, kin_ratio
+from .lineage import kin_labels, kin_ratio, marker_ratio
 
 # --- Sozlesme: sensor vektoru ------------------------------------------
 SENSOR_NAMES: list[str] = [
@@ -107,6 +107,7 @@ class Agent:
     damage_dealt: float = 0.0 # hedeflere verilen toplam zarar
     stolen: float = 0.0       # saldiriyla elde edilen enerji
     damage_taken: float = 0.0 # ustune gelen zarar
+    crowding_paid: float = 0.0  # Faz 8 gideri (salt olcum; bireysel iz denetler)
     predator_hits: int = 0    # avcidan yenen vurus
     predator_signal: tuple = (0.0, 0.0, 0.0)  # adim basi onbellek (yon x, y, yakinlik)
     nearest: "Agent | None" = None   # o adimdaki en yakin komsu (adim basi onbellek)
@@ -178,6 +179,9 @@ class Agent:
                 s[S["kin"]] = 1.0 if kin_labels(
                     self.nearest.genome.surname, self.nearest.genome.surname2,
                     self.genome.surname, self.genome.surname2) else -1.0
+            elif phys.kin_mode == "marker":
+                s[S["kin"]] = 2.0 * marker_ratio(
+                    self.nearest.genome.tag, self.genome.tag) - 1.0
             else:
                 s[S["kin"]] = 2.0 * kin_ratio(
                     self.nearest.genome.surname, self.nearest.genome.surname2,

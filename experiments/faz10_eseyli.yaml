@@ -1,0 +1,67 @@
+# FAZ 10 — EŞEYLİ ÜREME: yavrunun genomu iki ebeveynden rekombine olur.
+#
+# Zemin `faz8_yogunluk.yaml` ile aynı; farklar:
+#   1. `rules.mating` açık (zorunlu eş + rekombinasyon),
+#   2. akrabalık soyisimden değil nötr işaret lokuslarından (`kin_mode: marker`),
+#      `split_rate` yerine lokus mutasyonu; analiz eşiği 0.25,
+#   3. saldırı motoru düzeltilmiş (`attack_readout: bounded`).
+#
+# Ölçüt koşumlardan önce yazıldı: docs/faz10/olcut.md
+#
+# Kollar:
+#   eseyli           (bu dosya)
+#   eseysiz          --set rules.mating.enabled=false
+#   eslikopya        --set rules.mating.recombine=false      (asıl kontrol)
+#   essecim          experiments/faz10_essecim.yaml
+#   esrastgele       faz10_essecim + --set rules.mating.choice=random
+#   eseyli_karistir  --set rules.kinship.control=shuffle_surnames
+run:
+  name: faz10_eseyli
+  steps: 12000
+  load_genomes: null      # TAZE — açıkça yazılır
+brain:
+  attack_readout: bounded
+agents:
+  max_count: 5000
+  motors:
+    max_speed: 0.20
+    max_turn: 0.25
+  reproduction:
+    spawn_radius: 0.3
+evolution:
+  immigration_rate: 0.0
+rules:
+  mating:
+    enabled: true
+    radius: 5.0
+    recombine: true
+    choice: nearest
+  kinship:
+    kin_mode: marker
+    marker_loci: 32
+    marker_mutation: 0.01
+    split_rate: 0.0
+    out_threshold: 0.25   # SALT ANALİZ: haploid yarı kardeş düzeyi
+  hybrid:
+    enabled: false
+  crowding:
+    enabled: true
+    radius: 5.0
+    cost: 0.30
+    control: none
+  partner:
+    enabled: false
+  memory:
+    enabled: false
+  predator:
+    enabled: false
+  share:
+    need_bonus: 3.0
+    need_mode: fitness
+  attack:
+    enabled: true
+metrics:
+  every: 25               # ölçütler dönem satırlarından okunur
+viz:
+  color_by: lineage
+  every: 50

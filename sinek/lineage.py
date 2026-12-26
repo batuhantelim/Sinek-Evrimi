@@ -12,6 +12,8 @@ o evrimin isi, olcumun konusu.
 
 from __future__ import annotations
 
+import numpy as np
+
 
 def label_key(surname: int, surname2: int) -> tuple[int, ...]:
     """Saf soyda `(X,)`, melezde sirali `(X, Y)`."""
@@ -74,3 +76,17 @@ def kin_ratio(s1: int, t1: int, s2: int, t2: int, mode: str = "jaccard") -> floa
     raise ValueError(
         f"bilinmeyen akrabalik formulu: {mode!r} ({' | '.join(RATIO_MODES)})"
     )
+
+
+def marker_ratio(m1: np.ndarray, m2: np.ndarray) -> float:
+    """ISARET AKRABALIGI (Faz 10): ayni kurucu aleli tasinan lokus orani.
+
+    Her kurucunun aleli benzersizdir, yani esitlik "ortak atadan gelme" (IBD)
+    demektir. Aseksuel uremede ayni soy -> 1.0, farkli soy -> 0.0; tek
+    bilesenli soyisimle birebir aynidir. Iki ebeveynli uremede ebeveyn-yavru
+    ve tam kardes ~0.5, yari kardes ~0.25 verir.
+
+    `kin_ratio` gibi bu da bir OLCUDUR: sensore HAM girer, esigi yoktur.
+    """
+    n = m1.size
+    return np.count_nonzero(m1 == m2) / n if n else 0.0

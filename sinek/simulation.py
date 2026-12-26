@@ -33,9 +33,9 @@ import math
 import numpy as np
 
 from .agent import M, Agent
-from .brains import make_brain
+from .brains import linkage_groups_for, make_brain
 from .genome import Genome, founder_genome, kin_of, kin_r_of
-from .lineage import RATIO_MODES
+from .lineage import RATIO_MODES, marker_ratio
 from .physics import Physics
 from .predator import PredatorPack
 from .metrics import (
@@ -45,6 +45,7 @@ from .metrics import (
     genome_param_means,
     kin_assortment,
     lineage_stats,
+    marker_stats,
     social_rates,
     weight_diversity,
 )
@@ -136,7 +137,7 @@ class Simulation:
         # `binary` Faz 3 - Faz 9/bilesen-1 davranisi. `ratio` sensore HAM oran
         # verir; saf soylarda ikisi ozdestir (test zorlar).
         self.kin_mode = str(cfg.get("rules.kinship.kin_mode", "ratio"))
-        if self.kin_mode not in ("binary", "ratio"):
+        if self.kin_mode not in ("binary", "ratio", "marker"):
             raise ValueError(f"bilinmeyen rules.kinship.kin_mode={self.kin_mode!r}")
         self.kin_ratio_mode = str(cfg.get("rules.kinship.ratio", "jaccard"))
         if self.kin_ratio_mode not in RATIO_MODES:
@@ -145,6 +146,30 @@ class Simulation:
         # (opp_kin / opp_nonkin, uc hucreli melez matrisi). Ajanin kararina
         # HICBIR YERDE girmez — davranis kurali degildir.
         self.kin_out_threshold = float(cfg.get("rules.kinship.out_threshold", 0.5))
+        # --- Faz 10: isaret akrabaligi + ESEYLI ureme ---
+        self.marker_on = self.kin_mode == "marker"
+        self.marker_loci = max(1, int(cfg.get("rules.kinship.marker_loci", 32)))
+        self.marker_mutation = float(cfg.get("rules.kinship.marker_mutation", 0.0))
+        self.mating_on = bool(cfg.get("rules.mating.enabled", False))
+        self.mating_radius = float(cfg.get("rules.mating.radius", 5.0))
+        self.mating_recombine = bool(cfg.get("rules.mating.recombine", True))
+        self.mating_k = max(1, int(cfg.get("rules.mating.candidates", 4)))
+        self.mating_choice = str(cfg.get("rules.mating.choice", "nearest"))
+        if self.mating_choice not in ("nearest", "genome", "random"):
+            raise ValueError(f"bilinmeyen rules.mating.choice={self.mating_choice!r}")
+        # Tanimsiz bilesimler sessizce yanlis olcum uretmesin.
+        if self.mating_on and self.mode == "generational":
+            raise ValueError("rules.mating yalnizca steady_state modunda tanimli")
+        if self.marker_on and (
+            self.hybrid_on
+            or self.crowding_control != "none"
+            or self.kin_control == "random_surname_at_birth"
+        ):
+            raise ValueError(
+                "kin_mode=marker; rules.hybrid, crowding.control ve "
+                "random_surname_at_birth ile birlikte tanimli degil"
+            )
+        self._linkage = linkage_groups_for(cfg) if self.mating_on else None
         # --- Faz 5: tanima + hafiza ---
         self.memory_on = bool(cfg.get("rules.memory.enabled", False))
         self.memory_capacity = max(1, int(cfg.get("rules.memory.capacity", 16)))
@@ -182,6 +207,10 @@ class Simulation:
             # adlandiriliyor; atlanirsa butun kurucular ayni etiketi tasir ve
             # ceza "herkes ayni soydan" diye hesaplanir (test yakaladi).
             a.crowd_label = (i,)
+            if self.marker_on:
+                a.genome.set_markers(np.full(self.marker_loci, i, dtype=np.int64))
+        # Soyisim ve isaret aleli AYNI sayactan numara alir: ikisi de "yeni
+        # kurucu" demektir ve cakismamalari gerekir.
 
         self.predators = PredatorPack(cfg, self.world, self.rng)
 
@@ -251,7 +280,7 @@ class Simulation:
             for a in self.agents:
                 a.predator_signal = self.predators.signal(a.x, a.y)
 
-        if self._social_enabled or self.crowding_on or self._hybrid_active:
+        if self._social_enabled or self.crowding_on or self._hybrid_active or self.mating_on:
             # Faz 3: akrabalik sensoru ve paylasim ayni "en yakin komsu"yu
             # kullanir; bir kez hesaplanip onbellege alinir. Faz 8'in kalabalik
             # cezasi da ayni izgarayi kullanir, sosyal kurallar kapaliyken bile.
@@ -260,7 +289,10 @@ class Simulation:
                 self._shuffle_crowd_labels()
         if self._social_enabled:
             if self.kin_control == "shuffle_surnames":
-                self._shuffle_surnames()
+                if self.marker_on:
+                    self._shuffle_tags()
+                else:
+                    self._shuffle_surnames()
             if self.memory_control == "shuffle_ledger":
                 self._shuffle_ledgers()
             elif self.memory_control == "shuffle_identity":
@@ -386,6 +418,14 @@ class Simulation:
                 break
             if a.energy < threshold or a.age < min_age:
                 continue
+            mate = None
+            if self.mating_on:
+                mate = self._choose_mate(a, min_age)
+                if mate is None:
+                    # Hak yanmaz, BEKLER: ajan enerjisini korur ve sonraki
+                    # adimda yeniden dener.
+                    self.stats_step["mate_blocked"] += 1
+                    continue
             child_energy = a.energy * share
             a.energy -= child_energy + cost
             if a.energy <= 0.0:
@@ -400,7 +440,16 @@ class Simulation:
                 cx, cy = self.world.move(
                     a.x, a.y, math.cos(ang) * radius, math.sin(ang) * radius
                 )
-            genome = a.genome.child(cfg, self.rng)
+            if mate is not None and self.mating_recombine:
+                # FAZ 10: genom IKI ebeveynden. Es hicbir enerji odemez ya da
+                # almaz; defter aseksuel uremedekiyle birebir aynidir.
+                genome = a.genome.child_with(mate.genome, cfg, self.rng, self._linkage)
+            else:
+                genome = a.genome.child(cfg, self.rng)
+            if mate is not None:
+                self._note_mating(a, mate)
+            if self.marker_on:
+                self._mutate_markers(genome)
             # FAZ 7 — GOCMEN: yavrunun genomu ebeveynden degil TAZE bir
             # kurucudan gelir ve yeni bir soyisim alir. Soylar yalnizca
             # tukenebildigi icin (yeni kurucu yoktu) etkin soy sayisi Faz 6'da
@@ -420,6 +469,9 @@ class Simulation:
             )
             if immigrant:
                 genome = self.founder.diversified(cfg, self.rng, 1.0)
+                if self.marker_on:
+                    genome.set_markers(
+                        np.full(self.marker_loci, self._next_surname, dtype=np.int64))
                 self.stats_step["immigrants"] += 1
             if self.kin_control == "random_surname_at_birth":
                 # KONTROL: etiket birey icin sabit ama KALITSAL DEGIL.
@@ -547,6 +599,8 @@ class Simulation:
         row.update(genetic_relatedness(self.agents))
         acc = self._epoch_acc if self.mode != "generational" else self.stats_total
         row.update(social_rates(acc))
+        row.update(marker_stats(self.agents))
+        row["energy_created"] = round(float(acc.get("energy_created", 0.0)), 6)
         # Faz 4 avlanma muhasebesi + koloni sagligi (D/C ayrimi bunlara bakar).
         for key in ("deaths", "births", "death_starved", "death_old_age",
                     "death_predator", "predator_strikes", "predator_kills",
@@ -826,6 +880,9 @@ class Simulation:
         Bir GIDERdir: enerji yok edilir, yaratilmaz. `crowding_drain` sayaci
         defteri denetlenebilir tutar (Faz 4.5 dersi).
         """
+        if self.marker_on:
+            self._apply_crowding_cost_markers()
+            return
         radius = self.crowding_radius
         cost = self.crowding_cost
         world = self.world
@@ -836,8 +893,121 @@ class Simulation:
             if n:
                 pay = cost * n
                 a.energy -= pay
+                a.crowding_paid += pay
                 drain += pay
         self.stats_step["crowding_drain"] += drain
+
+    def _apply_crowding_cost_markers(self) -> None:
+        """Ayni gider, SUREKLI akrabalikla: cost * (menzildekilerin r toplami).
+
+        Klonlardan olusan bir kolonide r yalnizca 0 ya da 1'dir ve toplam,
+        "ayni etiketten kac komsu" sayimina birebir esittir (test zorlar).
+        Iki ebeveynli uremede tek bir "etiket" olmadigi icin sayim tanimsizdir.
+        """
+        agents = self.agents
+        n = len(agents)
+        if n < 2:
+            return
+        x = np.fromiter((a.x for a in agents), dtype=np.float64, count=n)
+        y = np.fromiter((a.y for a in agents), dtype=np.float64, count=n)
+        dx = np.abs(x[:, None] - x[None, :])
+        dy = np.abs(y[:, None] - y[None, :])
+        if self.world.toroidal:
+            dx = np.minimum(dx, self.world.width - dx)
+            dy = np.minimum(dy, self.world.height - dy)
+        near = dx * dx + dy * dy <= self.crowding_radius ** 2
+        i, j = np.nonzero(np.triu(near, 1))
+        if not i.size:
+            return
+        marks = np.array([a.genome.markers for a in agents])
+        r = np.count_nonzero(marks[i] == marks[j], axis=1) / marks.shape[1]
+        load = np.bincount(i, r, n) + np.bincount(j, r, n)
+        drain = 0.0
+        for a, total in zip(agents, load.tolist()):
+            if total > 0.0:
+                pay = self.crowding_cost * total
+                a.energy -= pay
+                a.crowding_paid += pay
+                drain += pay
+        self.stats_step["crowding_drain"] += drain
+
+    # -------------------------------------------------------------- Faz 10
+    def _mutate_markers(self, genome: Genome) -> None:
+        """Lokus basina kucuk olasilikla BENZERSIZ yeni alel (eski `split_rate`).
+
+        0.0'da hicbir rastgele cekim yapilmaz.
+        """
+        if self.marker_mutation <= 0.0:
+            return
+        hit = np.nonzero(self.rng.random(genome.markers.size) < self.marker_mutation)[0]
+        if hit.size:
+            fresh = genome.markers.copy()
+            fresh[hit] = np.arange(self._next_surname, self._next_surname + hit.size)
+            self._next_surname += int(hit.size)
+            genome.set_markers(fresh)
+
+    def _choose_mate(self, a: Agent, min_age: int):
+        """Menzildeki en yakin `candidates` olgun ajan arasindan esi secer.
+
+        Skor GENOMDAN gelir; kodda tercih katsayisi yoktur:
+
+            skor = mate_kin*(2r-1) + mate_energy*enerji + mate_dist*(-mesafe)
+
+        Agirliklar 0 baslar -> beraberlik -> en yakin. `random` = KONTROL:
+        yetenek var, politika yok.
+        """
+        pool = [
+            (o, d2)
+            for o, d2 in self.hash.candidates(
+                a, self.mating_radius, self.world, len(self.agents))
+            if o.alive and o.age >= min_age
+        ][: self.mating_k]
+        if not pool:
+            return None
+        self.stats_step["mate_events"] += 1
+        self.stats_step["mate_pool"] += len(pool)
+        self.stats_step["mate_multi"] += len(pool) >= 2
+        idx = 0
+        if len(pool) > 1 and self.mating_choice == "random":
+            idx = int(self.rng.integers(0, len(pool)))
+        elif len(pool) > 1 and self.mating_choice == "genome":
+            p = a.genome.params
+            w_kin = p.get("mate_kin", 0.0)
+            w_en = p.get("mate_energy", 0.0)
+            w_dist = p.get("mate_dist", 0.0)
+            scores = [
+                w_kin * (2.0 * self._mate_r(a, o) - 1.0)
+                + w_en * o.energy / self.physics.energy_max
+                - w_dist * math.sqrt(d2) / self.mating_radius
+                for o, d2 in pool
+            ]
+            idx = scores.index(max(scores))   # beraberlikte once gelen = en yakin
+        self.stats_step["mate_not_nearest"] += idx != 0
+        self.stats_step["mate_near_r"] += self._mate_r(a, pool[0][0])
+        self.stats_step["mate_pick_r"] += self._mate_r(a, pool[idx][0])
+        return pool[idx][0]
+
+    def _mate_r(self, a: Agent, b: Agent) -> float:
+        """Ebeveynler arasi GERCEK akrabalik (kontrol etiketi degil)."""
+        if self.marker_on:
+            return marker_ratio(a.genome.markers, b.genome.markers)
+        return self._kin_r(a.genome, b.genome)
+
+    def _note_mating(self, a: Agent, mate: Agent) -> None:
+        """OLCUM: kac dogum yabanci iki ebeveynden (onkosul Ö)."""
+        self.stats_step["mate_births"] += 1
+        if self._mate_r(a, mate) < self.kin_out_threshold:
+            self.stats_step["mate_out"] += 1
+
+    def _shuffle_tags(self) -> None:
+        """KONTROL (isaret modu): ALGILANAN isaret yasayanlar arasinda karisir.
+
+        Kalitim, es secimi ve yogunluk gideri `markers`'a bakmaya devam eder;
+        yani kontrol ekolojiyi degil yalnizca BILGIYI siler.
+        """
+        tags = [a.genome.markers for a in self.agents]
+        for a, idx in zip(self.agents, self.rng.permutation(len(tags))):
+            a.genome.tag = tags[int(idx)]
 
     def _shuffle_crowd_labels(self) -> None:
         """KONTROL: ceza ayni buyuklukte kalir ama ETIKET BILGISIZ olur.
@@ -928,6 +1098,8 @@ class Simulation:
         """
         if self.kin_mode == "binary":
             return 1.0 if kin_of(g1, g2) else 0.0
+        if self.marker_on:
+            return marker_ratio(g1.tag, g2.tag)
         return kin_r_of(g1, g2, self.kin_ratio_mode)
 
     def _pick_pool_reset(self) -> None:
@@ -1067,6 +1239,8 @@ class Simulation:
             h.update(np.round(a.genome.vector(), 6).tobytes())
             if a.genome.weights.size:
                 h.update(np.round(a.genome.weights.astype(np.float64), 5).tobytes())
+            if a.genome.markers.size:
+                h.update(a.genome.markers.tobytes())
         return h.hexdigest()[:16]
 
     @property
@@ -1083,6 +1257,16 @@ def _empty_stats() -> dict:
         "births": 0,
         "immigrants": 0,        # Faz 7: taze kurucu genomla dogan yavru sayisi
         "crowding_drain": 0.0,  # Faz 8: yogunluk cezasinin yaktigi enerji (GIDER)
+        # --- Faz 10: eseyli ureme ---
+        "mate_blocked": 0,      # esigi gecti ama menzilde es yok (hak BEKLER)
+        "mate_events": 0,       # es arama sayisi (en az bir aday bulunan)
+        "mate_births": 0,       # es ile gerceklesen dogum
+        "mate_out": 0,          # ... ebeveynleri YABANCI olan (onkosul)
+        "mate_pool": 0,
+        "mate_multi": 0,
+        "mate_not_nearest": 0,
+        "mate_near_r": 0.0,     # en yakin adayin akrabaligi (politika yoksa secilecek)
+        "mate_pick_r": 0.0,     # secilenin akrabaligi
         "hybrid_births": 0,     # Faz 9: birlesik etiketle dogan yavru sayisi
         "opp_hybrid": 0,        # Faz 9: en yakini MELEZ olan firsat (ornek buyuklugu)
         "kin_r_sum": 0.0,       # Faz 9 revize: surekli akrabalik orani toplami

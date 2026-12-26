@@ -18,7 +18,9 @@ from sinek.config import load_config
 from sinek.metrics import lineage_stats, social_rates
 from sinek.simulation import Simulation
 
-BASE = ["viz.mode=none", "metrics.enabled=false"]
+# Faz 8 eski saldiri okunusuyla olculdu; testleri de kendi fazini olcer
+# (docs/faz10/saldiri_motoru.md).
+BASE = ["viz.mode=none", "metrics.enabled=false", "brain.attack_readout=raw"]
 
 
 def make(steps=0, **over):
@@ -138,7 +140,8 @@ class TestShuffledControl(unittest.TestCase):
 
 class TestCrowdingActuallyProtectsLabels(unittest.TestCase):
     def test_short_run_raises_effective_lineages(self):
-        """Mekanigin YONU dogru mu (kanit degil — asil olcum 12000 adimda)."""
+        """Duman testi, KANIT DEGIL: 400 adimda bu fark 8 seed'in 6'sinda pozitif
+        (`bounded` motorla 2'sinde). Asil olcum 12000 adim x 5 seed'dedir."""
         base = make(steps=400, agents__initial_count=120, seed=8)
         lev = make(steps=400, agents__initial_count=120, seed=8,
                    rules__crowding__enabled=True, rules__crowding__cost=0.05)

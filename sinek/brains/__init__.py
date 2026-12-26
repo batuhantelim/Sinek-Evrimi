@@ -8,6 +8,7 @@ from .base import (  # noqa: F401
     Brain,
     brain_class,
     genome_size_for,
+    linkage_groups_for,
     make_brain,
     registered_brains,
 )

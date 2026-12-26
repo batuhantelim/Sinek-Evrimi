@@ -72,6 +72,23 @@ class TinyRNN(Brain):
         h = TinyRNN.hidden_size(cfg)
         return h * N_SENSORS + h * h + h + N_MOTORS * h + N_MOTORS
 
+    @classmethod
+    def linkage_groups(cls, cfg) -> np.ndarray:
+        """Bir gizli noronun BUTUN baglantilari tek gruptur (+ cikis bias'lari).
+
+        Agirlik agirlik karistirmak, iki ebeveynde calisan bir devrenin
+        yarisini alip digerinin yarisina baglardi.
+        """
+        h = cls.hidden_size(cfg)
+        unit = np.arange(h, dtype=np.int64)
+        return np.concatenate([
+            np.repeat(unit, N_SENSORS),            # W_ih satirlari
+            np.repeat(unit, h),                    # W_hh satirlari
+            unit,                                  # b_h
+            np.tile(unit, N_MOTORS),               # W_ho sutunlari
+            h + np.arange(N_MOTORS, dtype=np.int64),  # b_o
+        ])
+
     def reset(self) -> None:
         self.state[:] = 0.0
 
